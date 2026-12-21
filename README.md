@@ -1,18 +1,21 @@
-# Dot 怎么连不上 Codex？电脑明明在线，却读不到本地会话
+# ChatGPT Dot 怎么连不上 Codex？电脑在线，却看不到本地会话
 
-问 Dot 能不能连上电脑，它说能。再让它查一下最近的 Codex 会话，就一直没下文了，有时连个报错都没有。
+问 Dot「电脑连上了吗？」它说连上了。让它查最近 3 条 Codex 会话，`list_threads` 等了 5 分钟，连个报错都没有。
 
-如果你平时开着本机代理，可以试试**彻底退出 ChatGPT 桌面端，重开时让它走系统代理**。
+我这边的原因是 **ChatGPT 桌面端连云端的 WebSocket 没走系统代理**。完全退出 ChatGPT，让它走代理再打开，问同样的问题，Dot 就回了「3 条」。
 
-每次开 ChatGPT 都要敲命令挺麻烦的，所以把这一步做成了启动器。[macOS](#macos) 和 [Windows](#windows) 都能用。
+不想每次都敲命令，就做了这个启动器。它读取已有的本机代理设置，打开的还是官方 ChatGPT。想换回去，退出后点原来的图标就行。
 
-[English quick start](#english-quick-start)
+[macOS 用法](#macos) · [Windows 用法](#windows) · [English quick start](#english-quick-start)
+
+## Dot 控制不了 Codex，怎么判断是不是同一个问题？
+
+- **电脑在线，Codex 在本机能用，Dot 却读不到会话。** 如果你平时就用本机代理，先确认系统的 HTTPS 代理指向它，再试下面的启动器。启动器本身不提供代理服务。
+- **Dot 找不到电脑，或者还没给它授权。** 先按[官方说明](https://learn.chatgpt.com/docs/dots/computers-and-apps)连接电脑。开了 Codex 远程控制，也得单独给 Dot 授权。
+
+如果你手头有日志，可以搜 `codex-cloud-backend.chatgpt.com`，看卡住的那段时间有没有 `durable` 连接反复报 `open_timeout`。单凭 `MCP -32000` 还判断不了原因。
 
 ## 怎么用
-
-如果 Dot 连电脑都找不到，先按 [官方说明](https://learn.chatgpt.com/docs/dots/computers-and-apps) 把电脑加到 Dot 里。即使开了 Codex 远程控制，也得单独给 Dot 授权。
-
-如果电脑已经连上，Dot 却一查本地会话就超时，先确认系统的 HTTPS 代理指向本机正在运行的代理软件。启动器本身不提供代理服务。
 
 在仓库页点 **Code → Download ZIP**，把整个压缩包解压出来。下面的脚本只用跑一次，以后双击生成的启动器就行。
 
@@ -46,13 +49,13 @@
 
 不用凑够 3 条，能正常返回数量就说明查询有了响应。至于能不能读写某条会话，这一步还测不出来。
 
-## 系统代理都开了，为什么 Dot 还是控制不了 Codex？
+## Codex 已经走系统代理了，为什么 Dot 还会连接失败？
 
 即使 Codex 里已经开了 `respect_system_proxy = true`，ChatGPT 桌面端连到云端的 WebSocket 也可能还在直连。所以有时候，电脑上用 Codex 一切正常，换成 Dot 就卡住了。
 
-如果你也在翻日志，可以搜一下 `codex-cloud-backend.chatgpt.com`、`durable` 和 `open_timeout`。[这份关于系统代理的故障报告](https://github.com/openai/codex/issues/49829) 里有类似的现象。也有人在 Windows 上遇到 [`list_threads` 和 `read_thread` 报 MCP -32000](https://github.com/openai/codex/issues/55897)。单凭这个错误码，还判断不了是不是代理的问题。
+启动器向系统查询访问 `codex-cloud-backend.chatgpt.com` 该走哪个代理，再给新启动的 ChatGPT 设置 `NODE_USE_ENV_PROXY=1`、`HTTPS_PROXY` 和 `NO_PROXY`。已经运行的进程拿不到这次的设置，所以要先退出。
 
-启动器向系统查询访问这个域名该走哪个代理，再给新启动的 ChatGPT 设置 `NODE_USE_ENV_PROXY=1`、`HTTPS_PROXY` 和 `NO_PROXY`。已经运行的进程拿不到这次的设置，所以要先退出。
+想对照自己的情况，可以看这两份故障报告。有人遇到 [WebSocket 没走系统代理](https://github.com/openai/codex/issues/49829)，也有人在 Windows 上遇到 [`list_threads` 和 `read_thread` 报 MCP -32000](https://github.com/openai/codex/issues/55897)。
 
 ## 重启后 `list_threads` 还是超时怎么办？
 
@@ -71,8 +74,12 @@ Windows 的复制按钮只会往剪贴板写入上面的固定文字，不读取
 
 ## English quick start
 
-**ChatGPT Dot can't connect to Codex even though your computer is online?** If Dot can't read local Codex threads and `list_threads` times out, the desktop app's WebSocket may be bypassing your local proxy.
+**ChatGPT Dot can't connect to Codex even though your computer is online?** If Dot can reach your Mac or Windows PC but can't list or read local Codex threads, check whether ChatGPT Desktop is bypassing your system proxy. One clue is a `list_threads` timeout at the same time as repeated `open_timeout` errors on the `durable` WebSocket.
 
-With your local HTTP CONNECT proxy enabled in system settings, download and extract the source ZIP. Run `macOS/build.command` on Mac or `Windows/build.cmd` on Windows. Fully quit ChatGPT, then open **Dot Codex.app** or **DotProxy.exe**. Ask Dot how many of the last three local Codex threads it can list. To undo the change, quit ChatGPT and reopen it from the original icon.
+This launcher uses an existing local HTTP CONNECT proxy. It leaves the official app and system settings unchanged.
+
+1. With your local proxy running and enabled in system settings, choose **Code → Download ZIP** and extract the archive.
+2. Run `macOS/build.command` on Mac or `Windows/build.cmd` on Windows once. Fully quit ChatGPT, including the Windows tray app.
+3. Open **Dot Codex.app** or **DotProxy.exe**. Ask Dot to list up to three recent local Codex threads and return only the count. To undo the change, quit ChatGPT and reopen it from its original icon.
 
 dot-codex-connection-fix 是非官方工具，采用 [MIT 许可证](LICENSE)。
